@@ -1,0 +1,6 @@
+{
+  "name": "Siaga Tsunami — Simulasi Evakuasi 3D",
+  "description": "Animasi 3D sudut pandang orang pertama (POV) interaktif dengan kerangka suara dan narasi bahasa Indonesia mengenai cara menyelamatkan diri dari bencana tsunami.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
