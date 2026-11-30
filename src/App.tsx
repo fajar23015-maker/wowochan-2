@@ -4,9 +4,13 @@ import {
   VoiceFramework,
   type CustomVoiceResult,
   type GeminiVoiceName,
+  type SpeakerRoleId,
+  type TtsProvider,
   type VoiceState,
 } from './audio/VoiceFramework';
+import type { StartExportVideoFn } from './components/ExportVideoModal';
 import { SurvivalHUD } from './components/SurvivalHUD';
+import { exportSimulationToMp4 } from './export/videoExporter';
 import { TsunamiStage } from './scene/TsunamiStage';
 import {
   CHAPTERS,
@@ -35,14 +39,24 @@ export default function App() {
     loadingCueId: null,
     errorMessage: null,
     voiceName: 'Charon',
+    useCharacterCast: true,
+    provider: 'auto',
+    activeProvider: null,
+    availability: { elevenlabs: false, gemini: false },
     rate: 1.0,
   });
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [voiceStudioOpen, setVoiceStudioOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const modalOpenRef = useRef(false);
   const wasPlayingBeforeModalRef = useRef(false);
   const [decisionAnswers, setDecisionAnswers] = useState<Record<string, string>>({});
   const [webglError, setWebglError] = useState<string | null>(null);
+
+  useEffect(() => {
+    modalOpenRef.current = voiceStudioOpen || exportModalOpen;
+  }, [voiceStudioOpen, exportModalOpen]);
 
   // Sync body[data-state] attribute for accessibility & verification
   useEffect(() => {
@@ -55,6 +69,7 @@ export default function App() {
       document.activeElement.blur();
     }
     soundRef.current?.init();
+    voiceRef.current?.unlockAudio();
     voiceRef.current?.prefetchCue(SUBTITLE_CUES[0]);
     stageRef.current?.resetSimulation();
     setDecisionAnswers({});
@@ -70,6 +85,7 @@ export default function App() {
       voiceRef.current?.stop(false);
     } else if (phaseRef.current === 'paused') {
       soundRef.current?.init();
+      voiceRef.current?.unlockAudio();
       setPhase('playing');
       stageRef.current?.setPhase('playing');
     }
@@ -77,6 +93,7 @@ export default function App() {
 
   const handleRestart = useCallback(() => {
     soundRef.current?.init();
+    voiceRef.current?.unlockAudio();
     voiceRef.current?.stop(true);
     stageRef.current?.resetSimulation();
     setDecisionAnswers({});
@@ -102,6 +119,7 @@ export default function App() {
     const ch = CHAPTERS.find((c) => c.id === chapterId);
     if (!ch) return;
     soundRef.current?.init();
+    voiceRef.current?.unlockAudio();
     voiceRef.current?.stop(true);
     stageRef.current?.seekTo(ch.startTime + 0.15);
     if (phaseRef.current !== 'playing') {
@@ -121,20 +139,30 @@ export default function App() {
     setSoundMuted((prev) => {
       const next = !prev;
       soundRef.current?.setMuted(next);
+      if (!next) {
+        soundRef.current?.playUiTone('correct');
+      }
       return next;
     });
   }, []);
 
   const handleToggleVoice = useCallback(() => {
+    soundRef.current?.init();
+    voiceRef.current?.unlockAudio();
     setVoiceEnabled((prev) => {
       const next = !prev;
       voiceRef.current?.setEnabled(next);
+      if (next) {
+        voiceRef.current?.prefetchCue(SUBTITLE_CUES[0]);
+      }
       return next;
     });
   }, []);
 
   const handleOpenVoiceStudio = useCallback(() => {
     soundRef.current?.init();
+    voiceRef.current?.unlockAudio();
+    void voiceRef.current?.refreshStatus();
     if (phaseRef.current === 'playing') {
       wasPlayingBeforeModalRef.current = true;
       setPhase('paused');
@@ -156,8 +184,60 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenExportModal = useCallback(() => {
+    soundRef.current?.init();
+    if (phaseRef.current === 'playing') {
+      wasPlayingBeforeModalRef.current = true;
+      setPhase('paused');
+      stageRef.current?.setPhase('paused');
+      soundRef.current?.silenceLoops();
+      voiceRef.current?.stop(false);
+    } else {
+      wasPlayingBeforeModalRef.current = false;
+    }
+    setExportModalOpen(true);
+  }, []);
+
+  const handleCloseExportModal = useCallback(() => {
+    setExportModalOpen(false);
+    if (wasPlayingBeforeModalRef.current && phaseRef.current === 'paused') {
+      wasPlayingBeforeModalRef.current = false;
+      setPhase('playing');
+      stageRef.current?.setPhase('playing');
+    }
+  }, []);
+
+  const handleExportVideo = useCallback<StartExportVideoFn>(
+    async (params) => {
+      if (!stageRef.current) {
+        throw new Error('Panggung 3D belum siap untuk diekspor.');
+      }
+      soundRef.current?.silenceLoops();
+      voiceRef.current?.stop(true);
+      return exportSimulationToMp4({
+        ...params,
+        stage: stageRef.current,
+        voiceName: voiceState.voiceName,
+        useCharacterCast: voiceState.useCharacterCast,
+        provider: voiceState.provider,
+      });
+    },
+    [voiceState.voiceName, voiceState.useCharacterCast, voiceState.provider]
+  );
+
   const handleSelectVoice = useCallback((voice: GeminiVoiceName) => {
     voiceRef.current?.setVoiceName(voice);
+    voiceRef.current?.prefetchCue(SUBTITLE_CUES[0]);
+  }, []);
+
+  const handleToggleCharacterCast = useCallback(() => {
+    const next = !voiceState.useCharacterCast;
+    voiceRef.current?.setUseCharacterCast(next);
+    voiceRef.current?.prefetchCue(SUBTITLE_CUES[0]);
+  }, [voiceState.useCharacterCast]);
+
+  const handleSelectProvider = useCallback((provider: TtsProvider) => {
+    voiceRef.current?.setProvider(provider);
     voiceRef.current?.prefetchCue(SUBTITLE_CUES[0]);
   }, []);
 
@@ -166,6 +246,8 @@ export default function App() {
       text: string;
       style: string;
       voiceName: GeminiVoiceName;
+      speakerRole?: SpeakerRoleId;
+      provider?: TtsProvider;
     }): Promise<CustomVoiceResult> => {
       if (!voiceRef.current) {
         return { voiceName: params.voiceName, error: 'Sistem suara belum siap.' };
@@ -180,7 +262,8 @@ export default function App() {
     setDecisionAnswers((prev) => ({ ...prev, [decisionId]: optionId }));
     const isCorrect =
       (decisionId === 'decision-recede' && optionId === 'run-high') ||
-      (decisionId === 'decision-transport' && optionId === 'on-foot');
+      (decisionId === 'decision-transport' && optionId === 'on-foot') ||
+      (decisionId === 'decision-logistics' && optionId === 'prioritize-vulnerable');
     soundRef.current?.playUiTone(isCorrect ? 'correct' : 'wrong');
   }, []);
 
@@ -243,6 +326,9 @@ export default function App() {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalOpenRef.current) {
+        return;
+      }
       if (e.code === 'Space' || e.code === 'Enter') {
         if (phaseRef.current === 'title') {
           e.preventDefault();
@@ -270,7 +356,11 @@ export default function App() {
         if (phaseRef.current !== 'title') {
           handleRestart();
         }
-      } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+      } else if (
+        ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].includes(
+          e.code
+        )
+      ) {
         const idx = Number(e.code.replace('Digit', '')) as ChapterId;
         handleSelectChapter(idx);
       }
@@ -327,9 +417,15 @@ export default function App() {
           onChangeSpeed={handleChangeSpeed}
           onToggleSound={handleToggleSound}
           onToggleVoice={handleToggleVoice}
+          onToggleCharacterCast={handleToggleCharacterCast}
           onOpenVoiceStudio={handleOpenVoiceStudio}
           onCloseVoiceStudio={handleCloseVoiceStudio}
+          exportModalOpen={exportModalOpen}
+          onOpenExportModal={handleOpenExportModal}
+          onCloseExportModal={handleCloseExportModal}
+          onExportVideo={handleExportVideo}
           onSelectVoice={handleSelectVoice}
+          onSelectProvider={handleSelectProvider}
           onGenerateCustomVoice={handleGenerateCustomVoice}
           onToggleDock={() => setDockCollapsed((prev) => !prev)}
           onAnswerDecision={handleAnswerDecision}

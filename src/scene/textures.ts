@@ -14,6 +14,10 @@ export interface SceneTextures {
   waterNormalMap: THREE.CanvasTexture;
   foamStreakMap: THREE.CanvasTexture;
   palmFrondAlbedo: THREE.CanvasTexture;
+  seismographAlert: THREE.CanvasTexture;
+  aidCrateAlbedo: THREE.CanvasTexture;
+  p3kKitAlbedo: THREE.CanvasTexture;
+  biscuitAlbedo: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -33,19 +37,15 @@ function drawEvacuationSign(
 ): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(512, 256);
 
-  // Outer white reflective border
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 512, 256);
 
-  // Indonesian BNPB / BPBD green background
   ctx.fillStyle = '#0f6d3f';
   ctx.fillRect(10, 10, 492, 236);
 
-  // Orange tsunami warning accent strip at bottom
   ctx.fillStyle = '#ea580c';
   ctx.fillRect(10, 206, 492, 40);
 
-  // Stylized wave + running figure icon on left
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.moveTo(28, 178);
@@ -54,7 +54,6 @@ function drawEvacuationSign(
   ctx.closePath();
   ctx.fill();
 
-  // Running person silhouette
   ctx.beginPath();
   ctx.arc(136, 78, 13, 0, Math.PI * 2);
   ctx.fill();
@@ -73,7 +72,6 @@ function drawEvacuationSign(
   ctx.lineTo(110, 120);
   ctx.stroke();
 
-  // Indonesian Typography
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 34px sans-serif';
   ctx.fillText('JALUR EVAKUASI', 184, 78);
@@ -85,7 +83,6 @@ function drawEvacuationSign(
   ctx.font = 'bold 26px sans-serif';
   ctx.fillText(directionText, 184, 174);
 
-  // Arrow graphic
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   if (arrowUp) {
@@ -108,7 +105,6 @@ function drawEvacuationSign(
   ctx.closePath();
   ctx.fill();
 
-  // Bottom bar text
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 22px sans-serif';
   ctx.fillText(distanceText, 28, 234);
@@ -129,22 +125,145 @@ function drawShelterBanner(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.lineWidth = 10;
   ctx.strokeRect(10, 10, 1004, 236);
 
-  // Safety green band
   ctx.fillStyle = '#15803d';
   ctx.fillRect(20, 20, 984, 62);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 36px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ZONA AMAN · BUKIT EVAKUASI TSUNAMI', 512, 63);
+  ctx.fillText('ZONA EVAKUASI SEMENTARA · GEDUNG TES 3 LANTAI', 512, 63);
 
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 54px sans-serif';
+  ctx.font = 'bold 52px sans-serif';
   ctx.fillText('TEMPAT EVAKUASI SEMENTARA', 512, 150);
 
   ctx.fillStyle = '#e2e8f0';
   ctx.font = '600 30px sans-serif';
-  ctx.fillText('KETINGGIAN +18 METER MDPL · KAPASITAS 450 JIWA', 512, 208);
+  ctx.fillText('KETINGGIAN +18 METER MDPL · LANTAI 3 AMAN TSUNAMI', 512, 208);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function drawSeismographAlert(maxAnisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 256);
+
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Alert banner
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(10, 10, 492, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 26px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('GEMPA 8.4 SR - POTENSI TSUNAMI', 256, 45);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.lineWidth = 1;
+  for (let x = 20; x <= 492; x += 36) {
+    ctx.beginPath();
+    ctx.moveTo(x, 74);
+    ctx.lineTo(x, 212);
+    ctx.stroke();
+  }
+  for (let y = 78; y <= 212; y += 26) {
+    ctx.beginPath();
+    ctx.moveTo(16, y);
+    ctx.lineTo(496, y);
+    ctx.stroke();
+  }
+
+  // Violent seismic waveform
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 20; x <= 492; x += 4) {
+    const t = (x - 20) / 472;
+    const burst = Math.exp(-Math.pow((t - 0.58) * 3.2, 2));
+    const amp = 8 + burst * 54;
+    const y = 142 + Math.sin(x * 0.48) * amp * Math.cos(x * 0.19);
+    if (x === 20) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 15px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('POS PANTAU · EWS AKTIF', 20, 238);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f87171';
+  ctx.fillText('KEDALAMAN: 12 KM', 492, 238);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function drawAidCrateAlbedo(maxAnisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#9a3412';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, 242, 242);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(28, 72, 200, 112);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TIM SAR', 128, 116);
+  ctx.fillStyle = '#dc2626';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.fillText('LOGISTIK DARURAT', 128, 152);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function drawP3kKitAlbedo(maxAnisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 246, 246);
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(108, 48, 40, 112);
+  ctx.fillRect(72, 84, 112, 40);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('KOTAK P3K', 128, 212);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function drawBiscuitAlbedo(maxAnisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(20, 48, 216, 160);
+  ctx.fillStyle = '#92400e';
+  ctx.font = 'bold 32px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('BISKUIT', 128, 118);
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('ENERGI', 128, 160);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -156,13 +275,11 @@ function drawRoadTextures(maxAnisotropy: number): [THREE.CanvasTexture, THREE.Ca
   const [albedoC, aCtx] = makeCanvas(512, 512);
   const [bumpC, bCtx] = makeCanvas(512, 512);
 
-  // Dark weathered asphalt
   aCtx.fillStyle = '#2d333b';
   aCtx.fillRect(0, 0, 512, 512);
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, 512, 512);
 
-  // Aggregate speckles
   for (let i = 0; i < 4500; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
@@ -175,7 +292,6 @@ function drawRoadTextures(maxAnisotropy: number): [THREE.CanvasTexture, THREE.Ca
     bCtx.fillRect(x, y, 2, 2);
   }
 
-  // Side white edge lines & dashed yellow centerline
   aCtx.fillStyle = '#e2e8f0';
   aCtx.fillRect(26, 0, 12, 512);
   aCtx.fillRect(474, 0, 12, 512);
@@ -221,7 +337,6 @@ function drawSandTextures(maxAnisotropy: number): [THREE.CanvasTexture, THREE.Ca
     bCtx.fillRect(x, y, 2, 2);
   }
 
-  // Subtle wind ripples
   bCtx.strokeStyle = 'rgba(200,200,200,0.25)';
   bCtx.lineWidth = 3;
   for (let y = 12; y < 256; y += 24) {
@@ -307,7 +422,6 @@ function drawWaterNormalMap(maxAnisotropy: number): THREE.CanvasTexture {
     const v = (y / size) * twoPi;
     for (let x = 0; x < size; x++) {
       const u = (x / size) * twoPi;
-      // Seamless multi-scale ocean chop heightfield
       const h =
         Math.sin(u * 3 + v * 2) * 0.32 +
         Math.cos(u * 5 - v * 4) * 0.24 +
@@ -357,11 +471,9 @@ function drawFoamStreakMap(maxAnisotropy: number): THREE.CanvasTexture {
   const size = 512;
   const [canvas, ctx] = makeCanvas(size, size);
 
-  // Dark transparent-like base for additive/screen foam blending
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, size, size);
 
-  // Directional frothy white streaks flowing along Z/V
   for (let i = 0; i < 240; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
@@ -379,7 +491,6 @@ function drawFoamStreakMap(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.beginPath();
     ctx.ellipse(x, y + h * 0.5, w * 0.5, h * 0.5, (Math.random() - 0.5) * 0.22, 0, Math.PI * 2);
     ctx.fill();
-    // Wrap vertically for seamless tiling
     if (y + h > size) {
       ctx.beginPath();
       ctx.ellipse(x, y + h * 0.5 - size, w * 0.5, h * 0.5, 0, 0, Math.PI * 2);
@@ -387,7 +498,6 @@ function drawFoamStreakMap(maxAnisotropy: number): THREE.CanvasTexture {
     }
   }
 
-  // Lacy sea-foam bubbles & turbulent knots
   for (let i = 0; i < 1600; i++) {
     const bx = Math.random() * size;
     const by = Math.random() * size;
@@ -411,15 +521,12 @@ function drawFoamStreakMap(maxAnisotropy: number): THREE.CanvasTexture {
 function drawPalmFrondAlbedo(maxAnisotropy: number): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(256, 256);
 
-  // Tropical coconut leaf base green
   ctx.fillStyle = '#3b6e28';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Central woody midrib
   ctx.fillStyle = '#6f8f38';
   ctx.fillRect(122, 0, 12, 256);
 
-  // Diagonal feather leaflets with warm highlight & shadow edges
   for (let y = 0; y < 256; y += 10) {
     ctx.strokeStyle = '#538c34';
     ctx.lineWidth = 5;
@@ -470,6 +577,10 @@ export function createSceneTextures(renderer: THREE.WebGLRenderer): SceneTexture
   const waterNormalMap = drawWaterNormalMap(maxAniso);
   const foamStreakMap = drawFoamStreakMap(maxAniso);
   const palmFrondAlbedo = drawPalmFrondAlbedo(maxAniso);
+  const seismographAlert = drawSeismographAlert(maxAniso);
+  const aidCrateAlbedo = drawAidCrateAlbedo(maxAniso);
+  const p3kKitAlbedo = drawP3kKitAlbedo(maxAniso);
+  const biscuitAlbedo = drawBiscuitAlbedo(maxAniso);
 
   return {
     evacuationSignRight,
@@ -485,6 +596,10 @@ export function createSceneTextures(renderer: THREE.WebGLRenderer): SceneTexture
     waterNormalMap,
     foamStreakMap,
     palmFrondAlbedo,
+    seismographAlert,
+    aidCrateAlbedo,
+    p3kKitAlbedo,
+    biscuitAlbedo,
     dispose: () => {
       evacuationSignRight.dispose();
       evacuationSignUp.dispose();
@@ -499,6 +614,10 @@ export function createSceneTextures(renderer: THREE.WebGLRenderer): SceneTexture
       waterNormalMap.dispose();
       foamStreakMap.dispose();
       palmFrondAlbedo.dispose();
+      seismographAlert.dispose();
+      aidCrateAlbedo.dispose();
+      p3kKitAlbedo.dispose();
+      biscuitAlbedo.dispose();
     },
   };
 }

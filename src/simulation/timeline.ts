@@ -1,12 +1,25 @@
+import type { SpeakerRoleId, VoiceAudioFx } from '../audio/ttsConfig';
+
 export type SimulationPhase = 'title' | 'playing' | 'paused' | 'gameover';
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export type LightingMood = 'day' | 'storm' | 'dusk' | 'night' | 'dawn' | 'morning';
+
+export type CameraMode = 'pov' | 'cutscene_pos_pantau' | 'cutscene_sar';
+
+export type StatusTone = 'critical' | 'warning' | 'caution' | 'safe';
 
 export interface SubtitleCue {
   id: string;
   chapterId: ChapterId;
   startTime: number;
   endTime: number;
+  speakerId: SpeakerRoleId;
+  speakerLabel: string;
+  cueType: 'narration' | 'dialogue' | 'broadcast';
+  voiceStyle: string;
+  audioFx: VoiceAudioFx;
   text: string;
   voiceText: string;
 }
@@ -17,7 +30,7 @@ export interface ChapterDefinition {
   title: string;
   startTime: number;
   endTime: number;
-  dangerLevel: 'Waspada' | 'Bahaya' | 'Kritis' | 'Aman';
+  dangerLevel: 'Waspada' | 'Bahaya' | 'Kritis' | 'Isolasi' | 'Bertahan' | 'Siaga' | 'Aman';
   actionHint: string;
 }
 
@@ -51,8 +64,20 @@ export interface SimulationSnapshot {
   chapter: ChapterDefinition;
   subtitle: SubtitleCue | null;
   elevationMeters: number;
+  statusText: string;
+  statusTone: StatusTone;
+  phoneSignal: '4G AKTIF' | 'NO SERVICE' | 'KOMUNIKASI LUMPUH' | 'RADIO DARURAT' | 'TIM SAR AKTIF';
+  lightingMood: LightingMood;
+  cameraMode: CameraMode;
+  slowMotionFactor: number;
   quakeIntensity: number;
+  sparksActive: boolean;
   sirenActive: boolean;
+  flashlightOn: boolean;
+  radioCleared: boolean;
+  whistleActive: boolean;
+  sarProgress: number; // 0..1 in Chapter 8
+  closingFade: number; // 0..1 fade out at 296..300s
   heartbeatBpm: number;
   runSpeedFactor: number;
   ocean: OceanState;
@@ -60,146 +85,387 @@ export interface SimulationSnapshot {
   goBagCollected: boolean;
 }
 
-export const TOTAL_DURATION = 82; // seconds
+export const TOTAL_DURATION = 300; // 5 minutes (05:00)
+
+export const TAS_SIAGA_CHECKLIST: { item: string; detail: string }[] = [
+  { item: 'Air Mineral & Biskuit Energi', detail: 'Stok minum dan pangan darurat minimal untuk 3 hari' },
+  { item: 'Kotak P3K, Antiseptik & Perban', detail: 'Pertolongan pertama mencegah infeksi luka' },
+  { item: 'Selimut Darurat (Foil Blanket)', detail: 'Mencegah hipotermia saat terisolasi di malam hari' },
+  { item: 'Senter Darurat & Baterai Cadangan', detail: 'Penerangan saat listrik padam total' },
+  { item: 'Radio Portabel Berantena', detail: 'Menerima siaran resmi BMKG/BPBD saat sinyal seluler mati' },
+  { item: 'Peluit Darurat & Jaket Mencolok', detail: 'Memberi tanda posisi kepada Tim SAR & helikopter' },
+  { item: 'Dokumen Penting & Masker', detail: 'Disimpan dalam kantong kedap air' },
+];
+
+export const ANIMATION_CREDITS: { role: string; name: string }[] = [
+  { role: 'Judul Karya', name: 'Siaga Tsunami — Simulasi Mitigasi & Bertahan Hidup (5 Menit)' },
+  { role: 'Pemeran Suara', name: 'Narator (Charon) · Pak Darma (Fenrir) · Raka (Puck) · Bu Sari (Kore) · Bima · Nenek Tini (Zephyr) · Kapten Bagas' },
+  { role: 'Standar Edukasi', name: 'Mitigasi Bencana Pesisir & Tas Siaga Bencana' },
+];
 
 export const CHAPTERS: ChapterDefinition[] = [
   {
     id: 1,
-    shortLabel: '01 Gempa',
-    title: 'Gempa Bumi Kuat',
+    shortLabel: '01 Gempa & Pos',
+    title: 'Guncangan Hebat & Sirine Pos Pantau',
     startTime: 0,
-    endTime: 14,
-    dangerLevel: 'Waspada',
-    actionHint: 'Lindungi kepala, jauhi bangunan rapuh dan tiang listrik.',
+    endTime: 35,
+    dangerLevel: 'Bahaya',
+    actionHint: 'Lindungi kepala, jauhi tiang listrik, dan dengarkan peringatan EWS Pos Pantau.',
   },
   {
     id: 2,
     shortLabel: '02 Air Surut',
-    title: 'Air Laut Surut & Sirine EWS',
-    startTime: 14,
-    endTime: 28,
+    title: 'Air Laut Surut & Tanda Alam',
+    startTime: 35,
+    endTime: 65,
     dangerLevel: 'Bahaya',
-    actionHint: 'Air laut surut mendadak adalah tanda tsunami! Segera jauhi pantai.',
+    actionHint: 'Air laut surut mendadak dan ikan terdampar adalah tanda tsunami! Peringatkan warga dan lari!',
   },
   {
     id: 3,
     shortLabel: '03 Evakuasi',
-    title: 'Evakuasi ke Dataran Tinggi',
-    startTime: 28,
-    endTime: 48,
+    title: 'Evakuasi & Drama Kemacetan',
+    startTime: 65,
+    endTime: 110,
     dangerLevel: 'Kritis',
-    actionHint: 'Lari ikuti rambu jalur evakuasi, bawa Tas Siaga Bencana.',
+    actionHint: 'Sambar Tas Siaga Bencana, hindari mobil macet, dan bantu lansia serta balita mendaki.',
   },
   {
     id: 4,
     shortLabel: '04 Gelombang',
-    title: 'Gelombang Tsunami Menghantam',
-    startTime: 48,
-    endTime: 68,
+    title: 'Hantaman Gelombang & Penyelamatan Terakhir',
+    startTime: 110,
+    endTime: 155,
     dangerLevel: 'Kritis',
-    actionHint: 'Bertahan di ketinggian minimal 15-20 meter. Waspada gelombang susulan.',
+    actionHint: 'Bertahan di lantai 3 (+18 m mdpl) dan tarik penyintas naik sebelum gelombang susulan.',
   },
   {
     id: 5,
-    shortLabel: '05 Zona Aman',
-    title: 'Bertahan di Zona Aman',
-    startTime: 68,
-    endTime: 82,
+    shortLabel: '05 Isolasi P3K',
+    title: 'Isolasi & Pertolongan Pertama',
+    startTime: 155,
+    endTime: 195,
+    dangerLevel: 'Isolasi',
+    actionHint: 'Gunakan kotak P3K, antiseptik, perban, dan selimut darurat foil untuk mencegah hipotermia.',
+  },
+  {
+    id: 6,
+    shortLabel: '06 Malam Logistik',
+    title: 'Malam Kelaparan & Manajemen Logistik',
+    startTime: 195,
+    endTime: 245,
+    dangerLevel: 'Bertahan',
+    actionHint: 'Gunakan senter darurat dan bagi air serta biskuit energi dengan memprioritaskan kelompok rentan.',
+  },
+  {
+    id: 7,
+    shortLabel: '07 Radio Darurat',
+    title: 'Harapan dari Radio Darurat',
+    startTime: 245,
+    endTime: 275,
+    dangerLevel: 'Siaga',
+    actionHint: 'Pantau radio portabel resmi, tiup peluit darurat, dan lambaikan kain/jaket mencolok.',
+  },
+  {
+    id: 8,
+    shortLabel: '08 Tim SAR',
+    title: 'Kedatangan Tim SAR & Evakuasi Akhir',
+    startTime: 275,
+    endTime: 300,
     dangerLevel: 'Aman',
-    actionHint: 'Tunggu pengumuman resmi BMKG/BPBD sebelum kembali ke pesisir.',
+    actionHint: 'Tim SAR tiba dengan helikopter dan perahu karet. Dahulukan kelompok rentan saat evakuasi.',
   },
 ];
 
 export const SUBTITLE_CUES: SubtitleCue[] = [
+  // BABAK 1 (00:00 - 00:35)
   {
-    id: 'c1-a',
+    id: 'c1-vo-1',
     chapterId: 1,
-    startTime: 0.4,
-    endTime: 7.2,
-    text: 'Gempa bumi kuat mengguncang wilayah pesisir! Jangan panik, lindungi kepala Anda dan jongkok.',
+    startTime: 1.2,
+    endTime: 11.5,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational documentary narrator, calm yet firm',
+    audioFx: 'none',
+    text: 'Gempa bumi dahsyat mengguncang pesisir. Saat guncangan kuat terjadi, jangan panik. Lindungi kepala Anda dan segera jauhi bangunan serta tiang listrik.',
     voiceText:
-      'Gempa bumi kuat mengguncang wilayah pesisir! Jangan panik, lindungi kepala Anda dan jauhi bangunan rapuh serta tiang listrik.',
+      'Gempa bumi dahsyat mengguncang pesisir. Saat guncangan kuat terjadi, jangan panik. Lindungi kepala Anda dan segera jauhi bangunan serta tiang listrik.',
   },
   {
-    id: 'c1-b',
+    id: 'c1-darma',
     chapterId: 1,
-    startTime: 7.4,
-    endTime: 13.8,
-    text: 'Jika guncangan berlangsung lebih dari 20 detik di pantai, bersiaplah untuk evakuasi tsunami.',
+    startTime: 13.0,
+    endTime: 24.4,
+    speakerId: 'pak_darma',
+    speakerLabel: 'Pak Darma · Megafon Pos Pantau',
+    cueType: 'broadcast',
+    voiceStyle: 'Urgent Indonesian coast guard emergency broadcaster shouting warning command over PA megaphone',
+    audioFx: 'megaphone',
+    text: 'PERINGATAN DINI TSUNAMI! GEMPA BUMI KUAT BERPOTENSI TSUNAMI! WARGA PESISIR SEGERA MENJAUH DARI PANTAI DAN LARI KE TEMPAT TINGGI SEKARANG JUGA!',
     voiceText:
-      'Jika guncangan berlangsung kuat di pesisir pantai, segera bersiap melakukan evakuasi mandiri menuju tempat tinggi.',
+      'PERINGATAN DINI TSUNAMI! GEMPA BUMI KUAT BERPOTENSI TSUNAMI! WARGA PESISIR SEGERA MENJAUH DARI PANTAI DAN LARI KE TEMPAT TINGGI SEKARANG JUGA!',
   },
   {
-    id: 'c2-a',
+    id: 'c1-vo-2',
+    chapterId: 1,
+    startTime: 25.2,
+    endTime: 34.4,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational narrator, clear and urgent',
+    audioFx: 'none',
+    text: 'Monitor Pos Pantau mencatat gempa 8,4 skala Richter berpotensi tsunami dan sinyal ponsel terputus. Segera bersiap evakuasi!',
+    voiceText:
+      'Monitor pos pantau mencatat gempa delapan koma empat skala richter berpotensi tsunami dan sinyal ponsel terputus. Segera bersiap evakuasi!',
+  },
+
+  // BABAK 2 (00:35 - 01:05)
+  {
+    id: 'c2-raka',
     chapterId: 2,
-    startTime: 14.2,
-    endTime: 21.4,
-    text: 'Waspada! Air laut surut drastis secara tiba-tiba dan sirine peringatan tsunami berbunyi.',
-    voiceText:
-      'Waspada! Air laut surut drastis secara tiba-tiba dan sirine peringatan dini berbunyi.',
+    startTime: 38.0,
+    endTime: 46.8,
+    speakerId: 'raka',
+    speakerLabel: 'Raka',
+    cueType: 'dialogue',
+    voiceStyle: 'Young Indonesian man shouting urgently to warn villagers near the receding pier',
+    audioFx: 'none',
+    text: 'Jangan turun! Air laut surut itu tanda tsunami! Lari ke bukit sekarang!',
+    voiceText: 'Jangan turun! Air laut surut itu tanda tsunami! Lari ke bukit sekarang!',
   },
   {
-    id: 'c2-b',
+    id: 'c2-vo',
     chapterId: 2,
-    startTime: 21.6,
-    endTime: 27.8,
-    text: 'Jangan pernah mendekat ke pantai untuk melihat ikan terdampar. Gelombang besar segera tiba!',
+    startTime: 47.6,
+    endTime: 61.5,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational documentary narrator, steady and clear',
+    audioFx: 'none',
+    text: 'Air laut yang tiba-tiba surut drastis setelah gempa adalah tanda nyata gelombang tsunami segera tiba. Jangan pernah mendekat ke pantai, segera lari menjauh.',
     voiceText:
-      'Jangan mendekat ke pantai untuk melihat ikan terdampar. Gelombang besar akan segera datang dalam hitungan menit.',
+      'Air laut yang tiba-tiba surut drastis setelah gempa adalah tanda nyata gelombang tsunami segera tiba. Jangan pernah mendekat ke pantai, segera lari menjauh.',
   },
+
+  // BABAK 3 (01:05 - 01:50)
   {
-    id: 'c3-a',
+    id: 'c3-bu-sari',
     chapterId: 3,
-    startTime: 28.2,
-    endTime: 37.5,
-    text: 'Segera berlari menjauhi pantai mengikuti rambu hijau Jalur Evakuasi Tsunami!',
-    voiceText:
-      'Segera berlari menjauhi pantai mengikuti rambu jalur evakuasi tsunami. Ambil Tas Siaga Bencana jika berada di dekat Anda.',
+    startTime: 78.5,
+    endTime: 85.2,
+    speakerId: 'bu_sari',
+    speakerLabel: 'Bu Sari (Terengah-engah)',
+    cueType: 'dialogue',
+    voiceStyle: 'Panicked breathless Indonesian mother asking for help while carrying a toddler',
+    audioFx: 'none',
+    text: 'Tolong, Nak! Ibu saya sudah tidak kuat berlari!',
+    voiceText: 'Tolong, Nak! Ibu saya sudah tidak kuat berlari!',
   },
   {
-    id: 'c3-b',
+    id: 'c3-raka',
     chapterId: 3,
-    startTime: 37.8,
-    endTime: 47.6,
-    text: 'Hindari menggunakan mobil agar tidak terjebak macet. Terus mendaki ke Gedung Evakuasi!',
-    voiceText:
-      'Hindari menggunakan kendaraan bermotor yang berisiko macet. Terus mendaki menuju gedung evakuasi sementara di dataran tinggi.',
+    startTime: 85.8,
+    endTime: 93.4,
+    speakerId: 'raka',
+    speakerLabel: 'Raka',
+    cueType: 'dialogue',
+    voiceStyle: 'Young Indonesian man speaking firmly and encouragingly while helping an elder climb uphill',
+    audioFx: 'none',
+    text: 'Ayo Nek, pegangan ke saya! Sedikit lagi kita sampai ke atas gedung!',
+    voiceText: 'Ayo Nek, pegangan ke saya! Sedikit lagi kita sampai ke atas gedung!',
   },
   {
-    id: 'c4-a',
+    id: 'c3-vo',
+    chapterId: 3,
+    startTime: 94.2,
+    endTime: 108.5,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational documentary narrator, steady and clear',
+    audioFx: 'none',
+    text: 'Ikuti jalur evakuasi dengan berjalan kaki atau berlari. Hindari menggunakan kendaraan bermotor yang justru memicu kemacetan fatal, dan bantu warga rentan di sekitar Anda.',
+    voiceText:
+      'Ikuti jalur evakuasi dengan berjalan kaki atau berlari. Hindari menggunakan kendaraan bermotor yang justru memicu kemacetan fatal, dan bantu warga rentan di sekitar Anda.',
+  },
+
+  // BABAK 4 (01:50 - 02:35)
+  {
+    id: 'c4-bima',
     chapterId: 4,
-    startTime: 48.3,
-    endTime: 58.0,
-    text: 'Gelombang pertama menghantam pesisir! Anda aman di ketinggian +18 meter di atas permukaan laut.',
-    voiceText:
-      'Gelombang tsunami pertama menghantam pesisir! Tetaplah berada di ketinggian minimal delapan belas meter di atas permukaan laut.',
+    startTime: 134.2,
+    endTime: 141.0,
+    speakerId: 'bima',
+    speakerLabel: 'Bima (Gemetar & Batuk)',
+    cueType: 'dialogue',
+    voiceStyle: 'Exhausted trembling Indonesian man gasping with relief after surviving flood waters',
+    audioFx: 'none',
+    text: 'Terima kasih... airnya datang cepat sekali...',
+    voiceText: 'Terima kasih... airnya datang cepat sekali...',
   },
   {
-    id: 'c4-b',
+    id: 'c4-vo',
     chapterId: 4,
-    startTime: 58.3,
-    endTime: 67.6,
-    text: 'Ingat, tsunami bukan hanya satu gelombang. Gelombang susulan bisa datang lebih tinggi dan kuat.',
+    startTime: 141.8,
+    endTime: 154.0,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational documentary narrator, urgent and serious',
+    audioFx: 'none',
+    text: 'Gelombang tsunami menghantam daratan dengan daya hancur luar biasa. Bertahanlah di ketinggian minimal 18 meter, dan waspadai gelombang susulan yang sering kali lebih besar dari gelombang pertama.',
     voiceText:
-      'Ingat, tsunami terdiri dari beberapa rangkaian gelombang, dan gelombang susulan sering kali lebih besar daripada gelombang pertama.',
+      'Gelombang tsunami menghantam daratan dengan daya hancur luar biasa. Bertahanlah di ketinggian minimal delapan belas meter, dan waspadai gelombang susulan yang sering kali lebih besar dari gelombang pertama.',
+  },
+
+  // BABAK 5 (02:35 - 03:15)
+  {
+    id: 'c5-raka',
+    chapterId: 5,
+    startTime: 162.5,
+    endTime: 173.8,
+    speakerId: 'raka',
+    speakerLabel: 'Raka',
+    cueType: 'dialogue',
+    voiceStyle: 'Caring calm young Indonesian man tending to a wounded survivor at dusk',
+    audioFx: 'none',
+    text: 'Tahan sebentar, Mas. Saya bersihkan lukanya dulu supaya tidak infeksi. Pakai selimut ini biar badanmu hangat.',
+    voiceText:
+      'Tahan sebentar, Mas. Saya bersihkan lukanya dulu supaya tidak infeksi. Pakai selimut ini biar badanmu hangat.',
   },
   {
-    id: 'c5-a',
+    id: 'c5-vo',
     chapterId: 5,
-    startTime: 68.3,
-    endTime: 75.5,
-    text: 'Anda berada di Zona Aman. Bantu penyintas lain, periksa kondisi sekitar, dan tetap tenang.',
+    startTime: 175.0,
+    endTime: 193.5,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational narrator, calm and reflective',
+    audioFx: 'none',
+    text: 'Pasca-tsunami, akses jalan terputus dan komunikasi lumpuh. Di sinilah fungsi vital Tas Siaga Bencana: memberikan pertolongan pertama untuk mencegah infeksi dan hipotermia sambil menunggu bantuan.',
     voiceText:
-      'Anda berada di zona aman. Tetap tenang, periksa kondisi diri serta bantu penyintas lain di tempat evakuasi.',
+      'Pasca tsunami, akses jalan terputus dan komunikasi lumpuh. Di sinilah fungsi vital Tas Siaga Bencana: memberikan pertolongan pertama untuk mencegah infeksi dan hipotermia sambil menunggu bantuan.',
+  },
+
+  // BABAK 6 (03:15 - 04:05)
+  {
+    id: 'c6-raka-1',
+    chapterId: 6,
+    startTime: 202.0,
+    endTime: 213.0,
+    speakerId: 'raka',
+    speakerLabel: 'Raka',
+    cueType: 'dialogue',
+    voiceStyle: 'Calm compassionate young Indonesian man rationing water and biscuits at night',
+    audioFx: 'none',
+    text: 'Ini air dan biskuitnya, Bu. Dahulukan buat adik kecil sama Nenek. Kita harus hemat persediaan ini sampai besok pagi.',
+    voiceText:
+      'Ini air dan biskuitnya, Bu. Dahulukan buat adik kecil sama Nenek. Kita harus hemat persediaan ini sampai besok pagi.',
   },
   {
-    id: 'c5-b',
-    chapterId: 5,
-    startTime: 75.7,
-    endTime: 82.0,
-    text: 'Pantau informasi resmi BMKG dan BPBD. Jangan turun sebelum status bahaya resmi dicabut.',
+    id: 'c6-nenek',
+    chapterId: 6,
+    startTime: 213.8,
+    endTime: 221.5,
+    speakerId: 'nenek_tini',
+    speakerLabel: 'Nenek Tini (Lirih)',
+    cueType: 'dialogue',
+    voiceStyle: 'Gentle frail elderly Indonesian grandmother speaking softly with gratitude',
+    audioFx: 'none',
+    text: 'Kamu sendiri makan sedikit saja, Nak? Kamu sudah banyak membantu kami...',
+    voiceText: 'Kamu sendiri makan sedikit saja, Nak? Kamu sudah banyak membantu kami...',
+  },
+  {
+    id: 'c6-raka-2',
+    chapterId: 6,
+    startTime: 222.3,
+    endTime: 229.5,
+    speakerId: 'raka',
+    speakerLabel: 'Raka (Tersenyum Tipis)',
+    cueType: 'dialogue',
+    voiceStyle: 'Gentle reassuring young Indonesian man comforting an elderly survivor',
+    audioFx: 'none',
+    text: 'Saya masih kuat, Nek. Yang penting kita semua bertahan malam ini.',
+    voiceText: 'Saya masih kuat, Nek. Yang penting kita semua bertahan malam ini.',
+  },
+  {
+    id: 'c6-vo',
+    chapterId: 6,
+    startTime: 230.5,
+    endTime: 244.0,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational narrator, calm and empathetic',
+    audioFx: 'none',
+    text: 'Dalam kondisi terisolasi dan kelaparan, pengelolaan logistik sangat menentukan keselamatan. Dahulukan kelompok rentan seperti anak-anak, lansia, dan korban luka, serta hemat air bersih untuk bertahan hidup.',
     voiceText:
-      'Pantau terus informasi resmi dari BMKG dan BPBD. Jangan kembali ke area pesisir sebelum peringatan tsunami resmi dicabut.',
+      'Dalam kondisi terisolasi dan kelaparan, pengelolaan logistik sangat menentukan keselamatan. Dahulukan kelompok rentan seperti anak-anak, lansia, dan korban luka, serta hemat air bersih untuk bertahan hidup.',
+  },
+
+  // BABAK 7 (04:05 - 04:35)
+  {
+    id: 'c7-radio',
+    chapterId: 7,
+    startTime: 247.8,
+    endTime: 261.2,
+    speakerId: 'pak_darma',
+    speakerLabel: 'Radio Posko Darurat · Pak Darma',
+    cueType: 'broadcast',
+    voiceStyle: 'Steady reassuring Indonesian coast guard dispatcher broadcasting over static walkie-talkie radio',
+    audioFx: 'radio',
+    text: 'Krrsshh... Kepada seluruh penyintas yang bertahan di gedung tinggi sektor pesisir... status peringatan tsunami telah dicabut. Tim SAR gabungan sedang bergerak menyisir lokasi dengan perahu karet dan helikopter... krrsshh...',
+    voiceText:
+      'Kepada seluruh penyintas yang bertahan di gedung tinggi sektor pesisir... status peringatan tsunami telah dicabut. Tim SAR gabungan sedang bergerak menyisir lokasi dengan perahu karet dan helikopter.',
+  },
+  {
+    id: 'c7-vo',
+    chapterId: 7,
+    startTime: 262.0,
+    endTime: 274.2,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational narrator, hopeful and clear',
+    audioFx: 'none',
+    text: 'Radio komunikasi darurat menjadi satu-satunya sumber informasi resmi saat jaringan seluler mati. Gunakan peluit atau kain berwarna mencolok untuk menarik perhatian tim penyelamat.',
+    voiceText:
+      'Radio komunikasi darurat menjadi satu-satunya sumber informasi resmi saat jaringan seluler mati. Gunakan peluit atau kain berwarna mencolok untuk menarik perhatian tim penyelamat.',
+  },
+
+  // BABAK 8 (04:35 - 05:00)
+  {
+    id: 'c8-bagas',
+    chapterId: 8,
+    startTime: 280.5,
+    endTime: 287.5,
+    speakerId: 'kapten_bagas',
+    speakerLabel: 'Kapten Bagas (Tim SAR)',
+    cueType: 'dialogue',
+    voiceStyle: 'Confident reassuring Indonesian search and rescue commander speaking loudly and warmly',
+    audioFx: 'none',
+    text: 'Kalian semua sudah aman sekarang! Tim medis sudah menunggu di posko utama.',
+    voiceText: 'Kalian semua sudah aman sekarang! Tim medis sudah menunggu di posko utama.',
+  },
+  {
+    id: 'c8-vo',
+    chapterId: 8,
+    startTime: 288.2,
+    endTime: 299.2,
+    speakerId: 'narrator',
+    speakerLabel: 'Narator (Voice Over)',
+    cueType: 'narration',
+    voiceStyle: 'Authoritative Indonesian educational documentary narrator, inspiring and uplifting conclusion',
+    audioFx: 'none',
+    text: 'Kesiapsiagaan menyelamatkan nyawa. Dari mengenali tanda alam, berlari ke tempat tinggi, hingga menyiapkan Tas Siaga Bencana—setiap langkah kecil Anda adalah kunci untuk bertahan hidup. Kenali ancamannya, siapkan strateginya, selamatkan nyawanya.',
+    voiceText:
+      'Kesiapsiagaan menyelamatkan nyawa. Dari mengenali tanda alam, berlari ke tempat tinggi, hingga menyiapkan Tas Siaga Bencana, setiap langkah kecil Anda adalah kunci untuk bertahan hidup. Kenali ancamannya, siapkan strateginya, selamatkan nyawanya.',
   },
 ];
 
@@ -207,42 +473,63 @@ export const SURVIVAL_DECISIONS: SurvivalDecision[] = [
   {
     id: 'decision-recede',
     chapterId: 2,
-    triggerTime: 18.5,
-    endTime: 27.5,
-    prompt: 'Air laut surut mendadak dan sirine berbunyi. Apa tindakan terbaik Anda?',
+    triggerTime: 50.0,
+    endTime: 63.5,
+    prompt: 'Air laut surut drastis menyisakan ikan menggelepar di pasir. Apa tindakan terbaik Anda?',
     options: [
       {
         id: 'run-high',
-        label: 'Segera lari ke dataran tinggi',
+        label: 'Peringatkan warga & lari ke bukit',
         isCorrect: true,
-        feedback: 'Tepat! Air laut surut mendadak adalah tanda tsunami. Evakuasi mandiri tanpa menunggu!',
+        feedback: 'Tepat! Air laut surut mendadak adalah tanda nyata tsunami. Segera menjauh dari pantai!',
       },
       {
         id: 'watch-beach',
-        label: 'Mendekat ke pantai merekam',
+        label: 'Turun ke pasir mengambil ikan',
         isCorrect: false,
-        feedback: 'Berbahaya! Gelombang tsunami bergerak secepat pesawat jet dan bisa menerjang seketika.',
+        feedback: 'Berbahaya! Gelombang tsunami bergerak sangat cepat dan dapat menyapu pantai seketika.',
       },
     ],
   },
   {
     id: 'decision-transport',
     chapterId: 3,
-    triggerTime: 34.0,
-    endTime: 44.5,
-    prompt: 'Saat mengevakuasi diri menuju bukit penyelamatan, pilihan mana yang paling aman?',
+    triggerTime: 95.0,
+    endTime: 108.5,
+    prompt: 'Jalan evakuasi macet total oleh kendaraan yang saling mengunci. Apa langkah paling aman?',
     options: [
       {
         id: 'on-foot',
-        label: 'Berlari kaki bawa Tas Siaga',
+        label: 'Berlari kaki & bantu warga rentan',
         isCorrect: true,
-        feedback: 'Benar! Berlari kaki lebih gesit melewati jalan padat serta tangga menuju gedung evakuasi.',
+        feedback: 'Benar! Berlari kaki dengan Tas Siaga dan membantu lansia lebih cepat mencapai gedung evakuasi.',
       },
       {
         id: 'drive-car',
-        label: 'Mengemudi mobil di jalan sempit',
+        label: 'Tetap menunggu di dalam mobil',
         isCorrect: false,
-        feedback: 'Risiko tinggi! Kemacetan evakuasi sering membuat kendaraan terjebak di zona bahaya.',
+        feedback: 'Risiko fatal! Kemacetan evakuasi membuat kendaraan terjebak di zona terjangan tsunami.',
+      },
+    ],
+  },
+  {
+    id: 'decision-logistics',
+    chapterId: 6,
+    triggerTime: 231.0,
+    endTime: 244.0,
+    prompt: 'Persediaan air & biskuit sangat terbatas di malam isolasi. Bagaimana membaginya?',
+    options: [
+      {
+        id: 'prioritize-vulnerable',
+        label: 'Prioritaskan balita, lansia & korban luka',
+        isCorrect: true,
+        feedback: 'Tepat! Manajemen logistik mengutamakan kelompok rentan dan menghemat air hingga pagi.',
+      },
+      {
+        id: 'consume-all',
+        label: 'Habiskan semua stok malam ini sekaligus',
+        isCorrect: false,
+        feedback: 'Kurang tepat! Persediaan harus dihemat sampai bantuan Tim SAR tiba keesokan harinya.',
       },
     ],
   },
@@ -293,38 +580,29 @@ export function getActiveDecisionAtTime(time: number): SurvivalDecision | null {
  * Computes terrain height at world coordinates (x, z).
  * Ocean is at z < -18. Beach & pier at z in [-18, 6].
  * Coastal village/road at z in [6, 36].
- * Evacuation hill & shelter terrace ramps up from z = 36 to z = 78 (+18m).
+ * Evacuation hill & shelter terrace ramps up from z = 36 to z = 72 (+18m).
  */
 export function groundHeightAt(x: number, z: number): number {
-  // Seabed slopes down into deep ocean (-Z)
   if (z < -16) {
     const seaDist = -16 - z;
     return -0.4 - Math.min(10, seaDist * 0.14);
   }
-  // Sandy beach slope from z = -16 to z = 4
   if (z < 4) {
     const t = (z + 16) / 20;
     return lerp(-0.4, 2.0, t);
   }
-  // Flat coastal village road plateau z = 4 to z = 36
   if (z < 36) {
     const microSlope = Math.sin(x * 0.08) * 0.06;
-    // Keep road center near x=0 smooth
     const roadBlend = smoothstep(3.5, 8, Math.abs(x));
     return 2.0 + microSlope * roadBlend;
   }
-  // Evacuation hill climb z = 36 to z = 72 -> rises from +2.0m to +18.0m
   if (z < 72) {
     const t = smoothstep(36, 72, z);
     return lerp(2.0, 18.0, t);
   }
-  // Upper evacuation shelter plateau z >= 72
   return 18.0;
 }
 
-/**
- * Computes POV camera world position & look target for a given simulation time.
- */
 export interface CameraPose {
   posX: number;
   posY: number;
@@ -336,128 +614,231 @@ export interface CameraPose {
   headBobFreq: number;
 }
 
+// Isolated interior stage for Pos Pantau cutscene (placed well away from coastal town)
+export const POS_PANTAU_ORIGIN = { x: -180, y: 42, z: -140 };
+
 export function computePovPose(time: number): CameraPose {
   const t = clamp(time, 0, TOTAL_DURATION);
 
-  // Chapter 1 (0-14s): Standing on coastal boardwalk near warung & palm trees, looking slightly toward village & sea
-  if (t < 14) {
-    const p = t / 14;
-    const crouchY = t > 2.2 && t < 11.5 ? -0.45 * Math.sin(smoothstep(2.2, 4, t) * Math.PI * (1 - smoothstep(9.5, 11.5, t) * 0.8)) : 0;
+  // Babak 1 (0..35s): POV Raka on pier (0..12.5s), Cutscene Pos Pantau (12.5..24.5s), back to POV Raka (24.5..35s)
+  if (t < 12.5) {
+    const p = t / 12.5;
+    const crouchY =
+      t > 2.2 && t < 11.2
+        ? -0.52 *
+          Math.sin(
+            smoothstep(2.2, 4.0, t) * Math.PI * (1 - smoothstep(9.5, 11.5, t) * 0.6)
+          )
+        : 0;
     return {
-      posX: lerp(-2.5, -1.5, p),
+      posX: -2.2,
       posY: 2.0 + 1.65 + crouchY,
-      posZ: lerp(5.0, 6.5, p),
-      lookX: lerp(2.0, -3.5, smoothstep(0.4, 0.95, p)),
-      lookY: 2.2,
-      lookZ: lerp(12.0, -40.0, smoothstep(0.55, 1.0, p)),
+      posZ: lerp(0.5, 1.5, p),
+      lookX: lerp(3.5, -2.5, smoothstep(0.3, 0.9, p)),
+      lookY: lerp(2.4, 5.2, smoothstep(0.35, 0.75, p)), // glance toward sparking utility poles
+      lookZ: lerp(-12.0, 14.0, smoothstep(0.25, 0.9, p)),
       headBobAmp: 0.015,
       headBobFreq: 1.8,
     };
   }
 
-  // Chapter 2 (14-28s): Looking out to ocean as water recedes dramatically & siren tower flashes
-  if (t < 28) {
-    const p = (t - 14) / 14;
-    const stepBack = smoothstep(0.5, 1.0, p);
+  if (t < 24.5) {
+    // Cutscene Pos Pantau: inside control room facing Pak Darma, seismograph monitor & EWS red button
+    const p = (t - 12.5) / 12.0;
     return {
-      posX: lerp(-1.5, 0.0, p),
-      posY: 2.0 + 1.68,
-      posZ: lerp(6.5, 11.5, stepBack),
-      lookX: lerp(-3.5, 6.0 * Math.sin(p * Math.PI), p),
-      lookY: lerp(2.0, 4.5, Math.sin(p * Math.PI) * 0.4),
-      lookZ: lerp(-45.0, -25.0, p * 0.3),
-      headBobAmp: stepBack * 0.03,
-      headBobFreq: 3.0,
+      posX: POS_PANTAU_ORIGIN.x + lerp(-0.9, 0.6, p),
+      posY: POS_PANTAU_ORIGIN.y + lerp(1.85, 1.55, p),
+      posZ: POS_PANTAU_ORIGIN.z + lerp(2.8, 2.1, p),
+      lookX: POS_PANTAU_ORIGIN.x + lerp(0.15, -0.25, p),
+      lookY: POS_PANTAU_ORIGIN.y + lerp(1.42, 1.18, p),
+      lookZ: POS_PANTAU_ORIGIN.z - 1.5,
+      headBobAmp: 0.008,
+      headBobFreq: 2.0,
     };
   }
 
-  // Chapter 3 (28-48s): Sprinting inland along coastal road, grabbing Go-Bag near z=24, climbing evacuation ramp z=36..72
-  if (t < 48) {
-    const p = (t - 28) / 20;
-    const posZ = lerp(11.5, 74.0, smoothstep(0.0, 1.0, p));
-    // Slight curve around village obstacles & toward go-bag at (1.8, z=23)
-    const goBagDetour = Math.sin(smoothstep(0.15, 0.45, p) * Math.PI) * 1.4;
-    const posX = lerp(0.0, 0.2, p) + goBagDetour;
-    const groundY = groundHeightAt(posX, posZ);
+  if (t < 35) {
+    const p = (t - 24.5) / 10.5;
+    return {
+      posX: lerp(-2.2, -1.6, p),
+      posY: 2.0 + 1.66,
+      posZ: lerp(1.5, 2.5, p),
+      lookX: lerp(6.0, -1.0, p),
+      lookY: lerp(4.5, 2.2, p),
+      lookZ: lerp(7.0, -30.0, smoothstep(0.2, 0.9, p)),
+      headBobAmp: 0.016,
+      headBobFreq: 2.2,
+    };
+  }
 
-    // Glance briefly toward go-bag or evacuation signs, then look forward uphill
-    const glanceBack = smoothstep(0.86, 1.0, p);
+  // Babak 2 (35..65s): Ocean recedes drastically, fish flopping, Raka runs to pier edge & warns villagers before turning inland
+  if (t < 65) {
+    const p = (t - 35) / 30;
+    // Run forward toward pier tip (z=-7.5) during 37..44s, then turn back & step inland (z=11.5)
+    const forwardBurst = smoothstep(0.06, 0.25, p);
+    const turnBack = smoothstep(0.42, 0.95, p);
+    const posZ = lerp(2.5, -6.8, forwardBurst) + turnBack * 18.0;
+    const lookSeaToInland = smoothstep(0.45, 0.72, p);
+    return {
+      posX: lerp(-1.6, 0.0, turnBack),
+      posY: 2.0 + 1.66,
+      posZ,
+      lookX: lerp(2.5, 0.0, turnBack),
+      lookY: lerp(1.4, 2.3, lookSeaToInland),
+      lookZ: lerp(-46.0, 26.0, lookSeaToInland),
+      headBobAmp: forwardBurst > 0.1 && forwardBurst < 0.9 ? 0.06 : 0.025,
+      headBobFreq: 7.5,
+    };
+  }
+
+  // Babak 3 (65..110s): Sprint inland along coastal road, grab Go-Bag (z=23 at ~76.5s), pass jammed cars, help Nenek Tini uphill
+  if (t < 110) {
+    const p = (t - 65) / 45;
+    const posZ = lerp(11.2, 73.5, smoothstep(0.0, 1.0, p));
+    const goBagDetour = Math.sin(smoothstep(0.14, 0.34, p) * Math.PI) * 1.45;
+    const posX = lerp(0.0, 0.5, p) + goBagDetour;
+    const groundY = groundHeightAt(posX, posZ);
+    const glanceBack = smoothstep(0.9, 1.0, p);
+
     return {
       posX,
       posY: groundY + 1.65,
       posZ,
-      lookX: lerp(posX * 0.5, -2.0, glanceBack),
-      lookY: groundY + lerp(2.4, 3.2, p),
-      lookZ: lerp(posZ + 18.0, posZ - 24.0, glanceBack),
-      headBobAmp: 0.095,
-      headBobFreq: 9.2,
+      lookX: lerp(posX * 0.4, -1.6, glanceBack),
+      lookY: groundY + lerp(2.1, 2.9, p),
+      lookZ: lerp(posZ + 18.0, posZ - 22.0, glanceBack),
+      headBobAmp: p > 0.45 && p < 0.85 ? 0.065 : 0.09,
+      headBobFreq: p > 0.45 && p < 0.85 ? 6.8 : 9.0,
     };
   }
 
-  // Chapter 4 (48-68s): Standing at the front edge of the upper shelter observation deck (+25.1m eye) watching the tsunami wall smash the coastal village below
-  if (t < 68) {
-    const p = (t - 48) / 20;
-    const posX = lerp(0.2, -1.2, smoothstep(0.0, 0.35, p));
-    const posZ = lerp(70.5, 69.9, smoothstep(0.0, 0.2, p));
-    const deckEyeY = 18.0 + 5.18 + 1.92;
+  // Babak 4 (110..155s): Floor 3 balcony (+25.1m eye) watching tsunami smash coastal town, then lean at right balcony corner toward exterior stairs (x=+8.8) to pull Bima up!
+  if (t < 155) {
+    const p = (t - 110) / 45;
+    const deckEyeY = 18.0 + 5.18 + 1.85;
+    // Rescue beat around 124..139s: step to front-right balcony edge looking diagonally down open exterior stairs
+    const rescueIn = smoothstep(123.5, 127.5, t);
+    const rescueOut = 1 - smoothstep(137.0, 142.0, t);
+    const rescueFocus = clamp(rescueIn * rescueOut, 0, 1);
+
+    const posX = lerp(-1.2, 6.2, rescueFocus);
+    const posZ = lerp(70.0, 70.2, rescueFocus);
+
     return {
       posX,
-      posY: lerp(groundHeightAt(posX, posZ) + 2.5, deckEyeY, smoothstep(0.0, 0.16, p)),
+      posY: lerp(groundHeightAt(posX, posZ) + 2.4, deckEyeY, smoothstep(0.0, 0.08, p)) - rescueFocus * 0.22,
       posZ,
-      lookX: lerp(-2.0, 2.5, Math.sin(p * Math.PI * 0.85)),
-      lookY: lerp(4.8, 3.8, p),
-      lookZ: lerp(-18.0, 12.0, p),
+      lookX: lerp(lerp(-2.5, 2.0, Math.sin(p * Math.PI)), 8.7, rescueFocus),
+      lookY: lerp(4.2, 18.0 + 4.3, rescueFocus),
+      lookZ: lerp(lerp(-22.0, 10.0, p), 68.5, rescueFocus),
       headBobAmp: 0.008,
       headBobFreq: 1.5,
     };
   }
 
-  // Chapter 5 (68-82s): Safe Zone upper deck overlook, calmer panorama across flooded plain & clearing sky
-  const p = (t - 68) / 14;
-  const posX = lerp(-1.2, 1.8, p);
-  const posZ = 69.9;
+  // Babak 5 (155..195s): Dusk isolation on floor 3 deck, kneeling near Bima for first aid & foil blanket
+  if (t < 195) {
+    const p = (t - 155) / 40;
+    const deckFloorY = 18.0 + 5.18;
+    const kneel = Math.sin(smoothstep(0.1, 0.85, p) * Math.PI);
+    return {
+      posX: lerp(2.0, 1.3, p),
+      posY: deckFloorY + lerp(1.72, 1.18, kneel * 0.6),
+      posZ: lerp(72.0, 72.3, p),
+      lookX: lerp(2.6, 2.5, p),
+      lookY: deckFloorY + 0.72,
+      lookZ: 74.8,
+      headBobAmp: 0.005,
+      headBobFreq: 1.2,
+    };
+  }
+
+  // Babak 6 (195..245s): Dark night seated in circle with survivors, flashlight shining on water bottles & biscuits
+  if (t < 245) {
+    const p = (t - 195) / 50;
+    const deckFloorY = 18.0 + 5.18;
+    return {
+      posX: lerp(0.8, 0.2, p),
+      posY: deckFloorY + 1.22,
+      posZ: lerp(71.9, 72.2, p),
+      lookX: lerp(0.9, -0.8, Math.sin(p * Math.PI * 0.85)),
+      lookY: deckFloorY + 0.78,
+      lookZ: 74.8,
+      headBobAmp: 0.004,
+      headBobFreq: 1.0,
+    };
+  }
+
+  // Babak 7 (245..275s): Dawn fog on balcony railing, tuning portable radio, blowing whistle & waving signal cloth
+  if (t < 275) {
+    const p = (t - 245) / 30;
+    const deckFloorY = 18.0 + 5.18;
+    return {
+      posX: lerp(-0.5, 0.8, p),
+      posY: deckFloorY + lerp(1.42, 1.78, smoothstep(0.25, 0.55, p)),
+      posZ: lerp(71.2, 70.1, smoothstep(0.2, 0.5, p)),
+      lookX: lerp(0.5, -4.0, p),
+      lookY: lerp(deckFloorY + 0.9, 10.5, smoothstep(0.45, 0.9, p)),
+      lookZ: lerp(70.5, -18.0, smoothstep(0.3, 0.85, p)),
+      headBobAmp: 0.008,
+      headBobFreq: 1.6,
+    };
+  }
+
+  // Babak 8 (275..300s): Morning SAR Helicopter & Rubber Boat arriving at Floor 2 balcony, boarding last
+  const p = (t - 275) / 25;
+  const deckFloorY = 18.0 + 5.18;
+  const moveToBoat = smoothstep(0.48, 0.92, p);
   return {
-    posX,
-    posY: 18.0 + 5.18 + 1.92,
-    posZ,
-    lookX: lerp(2.5, -5.0, p),
-    lookY: lerp(4.5, 8.5, p),
-    lookZ: lerp(12.0, -32.0, p),
-    headBobAmp: 0.006,
-    headBobFreq: 1.2,
+    posX: lerp(0.8, -1.5, moveToBoat),
+    posY: lerp(deckFloorY + 1.78, 18.0 + 3.4, moveToBoat),
+    posZ: lerp(70.1, 66.2, moveToBoat),
+    lookX: lerp(-4.0, -2.0, p),
+    lookY: lerp(18.0 + 7.5, 18.0 + 3.2, smoothstep(0.15, 0.75, p)),
+    lookZ: lerp(-12.0, 52.0, smoothstep(0.2, 0.8, p)),
+    headBobAmp: moveToBoat > 0.1 && moveToBoat < 0.9 ? 0.03 : 0.006,
+    headBobFreq: 4.5,
   };
 }
 
 export function computeOceanState(time: number): OceanState {
   const t = clamp(time, 0, TOTAL_DURATION);
 
-  // Recede happens in Chapter 2 (14..28s) and peaks around 25-27s
-  const recedeIn = smoothstep(14.0, 22.0, t);
-  const recedeOut = 1 - smoothstep(27.5, 34.0, t);
+  // Recede happens in Babak 2 (35..65s) and peaks around 52..62s
+  const recedeIn = smoothstep(35.0, 46.0, t);
+  const recedeOut = 1 - smoothstep(63.5, 74.0, t);
   const recedeFactor = clamp(recedeIn * recedeOut, 0, 1);
 
-  // Tsunami surge builds in Chapter 3 (30..48s) reaching shoreline at 48s, and crashes inland in Chapter 4 (48..60s)
-  const surgeBuild = smoothstep(30.0, 48.0, t);
-  const surgeImpact = smoothstep(48.0, 60.0, t);
-  const surgeRecede = 1 - smoothstep(64.0, 80.0, t) * 0.55;
+  // Tsunami surge builds during Babak 3 (70..110s), wave 1 hits at 112s, wave 2 hits at 136s
+  const surgeBuild = smoothstep(70.0, 112.0, t);
+  const surgeImpact = smoothstep(112.0, 138.0, t);
+  // Flood stays high during Babak 5 (155..195s) & Babak 6 (195..245s), partially recedes in Babak 7-8 (245..300s)
+  const postFloodDrain = 1 - smoothstep(245.0, 295.0, t) * 0.38;
 
-  const surgeProgress = clamp(surgeBuild * 0.68 + surgeImpact * 0.32, 0, 1);
+  const surgeProgress = clamp(surgeBuild * 0.65 + surgeImpact * 0.35, 0, 1);
 
-  // Wave front moves from deep sea (z = -125) to shoreline (z = -9 at 48s) and coastal village (z = +45 by 60s)
-  const waveFrontZ = lerp(-125, 45, surgeProgress);
+  // Wave front moves from deep sea (-125) to shoreline (-8 at ~112s) and coastal village (+56 by 142s)
+  const waveFrontZ = lerp(-125, 56, surgeProgress);
 
-  // Wave wall height grows to 14.5m at coast impact, then flattens into flood sheet
-  const crestBuild = smoothstep(32.0, 49.0, t);
-  const crestCollapse = 1 - smoothstep(55.0, 68.0, t) * 0.6;
-  const waveWallHeight = 1.2 + 13.5 * crestBuild * crestCollapse;
+  // Two-wave crest height envelope (first wave at 114s, higher second wave at 137s)
+  const wave1 = smoothstep(82.0, 114.0, t) * (1 - smoothstep(120.0, 131.0, t) * 0.35);
+  const wave2 = smoothstep(128.0, 138.0, t) * (1 - smoothstep(144.0, 158.0, t) * 0.72);
+  const waveWallHeight = 1.2 + Math.max(wave1 * 12.2, wave2 * 14.8) * (1 - smoothstep(155.0, 175.0, t) * 0.65);
 
-  // Sea level drops -2.4m during drawdown, then rises +6.5m flood surge inland
-  const baseSeaLevel =
-    lerp(0.0, -2.4, recedeFactor) +
-    lerp(0.0, 6.8, smoothstep(44.0, 58.0, t)) * surgeRecede;
+  // Sea level drops -2.6m during drawdown, rises up to +13.5m around lower town & ground/2nd floor of shelter (+18m + 1m = +19m near shelter? Wait: shelter is at +18m terrain! So flood level in town is +9.5m..+13.5m, and near Babak 8 rubber boat docks at 2nd floor around +20.2m water near shelter base or terrain!)
+  // Wait: terrain at shelter z=76 is +18.0m; lower road is +2.0..+12.0m. Raising ocean plane to +19.2m in Babak 4-7 puts water cleanly lapping floor 1-2 of the +18m shelter while floor 3 (+23.2m) stays dry & safe!
+  const floodRise =
+    lerp(0.0, 11.5, smoothstep(106.0, 126.0, t)) +
+    lerp(0.0, 8.2, smoothstep(130.0, 146.0, t));
+
+  const baseSeaLevel = lerp(0.0, -2.6, recedeFactor) + floodRise * postFloodDrain;
 
   const turbulence = clamp(
-    0.15 + smoothstep(14, 28, t) * 0.25 + smoothstep(34, 52, t) * 0.6 - smoothstep(68, 80, t) * 0.45,
+    0.15 +
+      smoothstep(35, 62, t) * 0.25 +
+      smoothstep(80, 138, t) * 0.6 -
+      smoothstep(160, 220, t) * 0.35 -
+      smoothstep(245, 290, t) * 0.25,
     0.1,
     1.0
   );
@@ -473,27 +854,29 @@ export function computeOceanState(time: number): OceanState {
 }
 
 export function computeQuakeIntensity(time: number): number {
-  if (time < 0.5 || time > 13.5) return 0;
-  const rampUp = smoothstep(0.5, 2.2, time);
-  const rampDown = 1 - smoothstep(10.0, 13.5, time);
-  // Dual-wave P/S seismic pulse envelope
-  const pulse = 0.72 + 0.28 * Math.sin(time * 2.4);
+  if (time < 0.8 || time > 33.0) return 0;
+  const rampUp = smoothstep(0.8, 2.5, time);
+  const rampDown = 1 - smoothstep(22.0, 33.0, time);
+  const pulse = 0.72 + 0.28 * Math.sin(time * 2.5);
   return clamp(rampUp * rampDown * pulse, 0, 1);
 }
 
-/**
- * Computes SFX ducking multiplier (0.3..1.0) when Indonesian voice narration is active.
- */
 export function computeSfxDuckGain(isVoiceSpeaking: boolean, baseSfxVolume: number): number {
   const vol = clamp(baseSfxVolume, 0, 1);
-  return isVoiceSpeaking ? vol * 0.38 : vol;
+  return isVoiceSpeaking ? vol * 0.36 : vol;
 }
 
 export type HandRigMode =
   | 'crouchShield'
   | 'alertIdle'
+  | 'waveWarn'
   | 'sprintPump'
   | 'goBagReach'
+  | 'helpHold'
+  | 'rescuePull'
+  | 'firstAid'
+  | 'flashlightHold'
+  | 'signalWave'
   | 'railBrace';
 
 export interface HandRigPose {
@@ -507,9 +890,9 @@ export interface HandRigPose {
 export function computeHandRigPose(time: number, elapsedReal: number): HandRigPose {
   const t = clamp(time, 0, TOTAL_DURATION);
 
-  // Babak 1 (0-14s): Shield forehead/head when crouched during earthquake (2.2s..11.5s)
-  if (t < 14) {
-    const shieldIn = smoothstep(2.0, 3.3, t);
+  // Babak 1 (0..35s): Shield head during earthquake (2.2..12s), then alert idle
+  if (t < 35) {
+    const shieldIn = smoothstep(2.0, 3.2, t);
     const shieldOut = 1 - smoothstep(10.0, 12.2, t);
     const shield = clamp(shieldIn * shieldOut, 0, 1);
     const tremor = Math.sin(elapsedReal * 24) * 0.008 * shield;
@@ -540,58 +923,119 @@ export function computeHandRigPose(time: number, elapsedReal: number): HandRigPo
     };
   }
 
-  // Babak 2 (14-28s): Alert stance watching receding ocean, bracing forward slightly near end
-  if (t < 28) {
-    const stepBack = smoothstep(21.0, 27.5, t);
-    const sway = Math.sin(elapsedReal * 2.8) * 0.012;
+  // Babak 2 (35..65s): Wave warning arm gesture (38..47s) telling villagers not to descend
+  if (t < 65) {
+    const waveIn = smoothstep(37.5, 39.0, t);
+    const waveOut = 1 - smoothstep(46.5, 48.5, t);
+    const wave = clamp(waveIn * waveOut, 0, 1);
+    const waveSwing = Math.sin(elapsedReal * 7.5) * 0.16 * wave;
     return {
-      mode: 'alertIdle',
-      leftPos: [-0.24, lerp(-0.25, -0.22, stepBack) + sway, lerp(-0.44, -0.41, stepBack)],
-      leftRot: [lerp(-0.2, 0.08, stepBack), 0.16, 0.1],
-      rightPos: [0.24, lerp(-0.25, -0.22, stepBack) - sway, lerp(-0.44, -0.41, stepBack)],
-      rightRot: [lerp(-0.2, 0.08, stepBack), -0.16, -0.1],
+      mode: wave > 0.2 ? 'waveWarn' : 'alertIdle',
+      leftPos: [-0.24, -0.24, -0.43],
+      leftRot: [-0.2, 0.16, 0.1],
+      rightPos: [
+        lerp(0.24, 0.18, wave) + waveSwing * 0.25,
+        lerp(-0.24, -0.03, wave),
+        lerp(-0.43, -0.46, wave),
+      ],
+      rightRot: [lerp(-0.2, 0.62, wave), lerp(-0.16, -0.2, wave), waveSwing],
     };
   }
 
-  // Babak 3 (28-48s): Energetic sprint arm pump + right-hand reach for Tas Siaga Bencana (35.2..36.6s)
-  if (t < 48) {
-    const stride = elapsedReal * 9.2;
+  // Babak 3 (65..110s): Sprint arm pump + Go-Bag grab (~76.5s) + steadying Nenek Tini (86..106s)
+  if (t < 110) {
+    const stride = elapsedReal * 9.0;
     const pumpL = Math.sin(stride);
     const pumpR = Math.sin(stride + Math.PI);
 
-    const reachIn = smoothstep(35.0, 35.8, t);
-    const reachOut = 1 - smoothstep(36.0, 36.8, t);
+    const reachIn = smoothstep(75.0, 76.2, t);
+    const reachOut = 1 - smoothstep(76.6, 77.8, t);
     const goBagReach = clamp(reachIn * reachOut, 0, 1);
 
-    const baseLeftX = -0.22 - pumpL * 0.025;
-    const baseLeftY = -0.19 + pumpL * 0.065;
-    const baseLeftZ = -0.38 - pumpL * 0.085;
+    const helpIn = smoothstep(85.5, 87.5, t);
+    const helpOut = 1 - smoothstep(106.0, 109.0, t);
+    const helpHold = clamp(helpIn * helpOut, 0, 1);
+
+    const baseLeftX = -0.22 - pumpL * 0.025 * (1 - helpHold * 0.6);
+    const baseLeftY = -0.19 + pumpL * 0.06 * (1 - helpHold * 0.6);
+    const baseLeftZ = -0.38 - pumpL * 0.08 * (1 - helpHold * 0.6);
 
     return {
-      mode: goBagReach > 0.15 ? 'goBagReach' : 'sprintPump',
+      mode: goBagReach > 0.15 ? 'goBagReach' : helpHold > 0.25 ? 'helpHold' : 'sprintPump',
       leftPos: [
-        lerp(baseLeftX, -0.13, goBagReach),
-        lerp(baseLeftY, -0.09, goBagReach),
-        lerp(baseLeftZ, -0.56, goBagReach),
+        lerp(lerp(baseLeftX, -0.13, goBagReach), -0.16, helpHold),
+        lerp(lerp(baseLeftY, -0.09, goBagReach), -0.14, helpHold),
+        lerp(lerp(baseLeftZ, -0.56, goBagReach), -0.52, helpHold),
       ],
       leftRot: [
-        lerp(0.38 + pumpL * 0.34, 0.72, goBagReach),
-        lerp(0.14, -0.18, goBagReach),
-        lerp(0.08, -0.12, goBagReach),
+        lerp(0.38 + pumpL * 0.34, 0.72, Math.max(goBagReach, helpHold * 0.6)),
+        0.14,
+        0.08,
       ],
-      rightPos: [0.22 + pumpR * 0.025, -0.19 + pumpR * 0.065, -0.38 - pumpR * 0.085],
+      rightPos: [0.22 + pumpR * 0.025, -0.19 + pumpR * 0.06, -0.38 - pumpR * 0.08],
       rightRot: [0.38 + pumpR * 0.34, -0.14, -0.08],
     };
   }
 
-  // Babak 4 & 5 (48-82s): Steady hands bracing near safety railing on upper deck
-  const settle = smoothstep(48.0, 50.5, t);
-  const microBreath = Math.sin(elapsedReal * 1.5) * 0.005;
+  // Babak 4 (110..155s): Rail brace + extending both hands forward to pull Bima up (126..136s)
+  if (t < 155) {
+    const pullIn = smoothstep(126.0, 129.0, t);
+    const pullOut = 1 - smoothstep(135.5, 139.0, t);
+    const pull = clamp(pullIn * pullOut, 0, 1);
+    const heave = Math.sin(elapsedReal * 4.5) * 0.015 * pull;
+    return {
+      mode: pull > 0.2 ? 'rescuePull' : 'railBrace',
+      leftPos: [lerp(-0.23, -0.17, pull), lerp(-0.21, -0.19, pull) + heave, lerp(-0.45, -0.58, pull)],
+      leftRot: [lerp(-0.18, 0.18, pull), lerp(0.08, -0.12, pull), 0.04],
+      rightPos: [lerp(0.23, 0.17, pull), lerp(-0.21, -0.19, pull) + heave, lerp(-0.45, -0.58, pull)],
+      rightRot: [lerp(-0.18, 0.18, pull), lerp(-0.08, 0.12, pull), -0.04],
+    };
+  }
+
+  // Babak 5 (155..195s): First-aid treatment hands reaching toward Bima
+  if (t < 195) {
+    const work = Math.sin(elapsedReal * 3.0) * 0.03;
+    return {
+      mode: 'firstAid',
+      leftPos: [-0.18, -0.18 + work, -0.52],
+      leftRot: [0.35, 0.15, 0.08],
+      rightPos: [0.16, -0.16 - work, -0.54],
+      rightRot: [0.42, -0.2, -0.1],
+    };
+  }
+
+  // Babak 6 (195..245s): Holding emergency flashlight in right hand
+  if (t < 245) {
+    const sway = Math.sin(elapsedReal * 1.6) * 0.01;
+    return {
+      mode: 'flashlightHold',
+      leftPos: [-0.22, -0.25, -0.43],
+      leftRot: [-0.2, 0.12, 0.08],
+      rightPos: [0.19, -0.15 + sway, -0.48],
+      rightRot: [0.18, -0.12, -0.05],
+    };
+  }
+
+  // Babak 7 (245..275s): Holding radio & waving signal cloth/jacket toward sky
+  if (t < 275) {
+    const wavePhase = smoothstep(258.0, 263.0, t);
+    const waveMotion = Math.sin(elapsedReal * 6.0) * 0.18 * wavePhase;
+    return {
+      mode: wavePhase > 0.2 ? 'signalWave' : 'alertIdle',
+      leftPos: [-0.2, -0.16, -0.45],
+      leftRot: [0.35, 0.2, 0.05],
+      rightPos: [0.22 + waveMotion * 0.3, lerp(-0.18, 0.02, wavePhase), -0.44],
+      rightRot: [lerp(0.25, 0.78, wavePhase), -0.1, waveMotion],
+    };
+  }
+
+  // Babak 8 (275..300s): Steady rail brace / SAR wave
+  const breath = Math.sin(elapsedReal * 1.6) * 0.006;
   return {
     mode: 'railBrace',
-    leftPos: [-0.23, lerp(-0.22, -0.21, settle) + microBreath, -0.45],
+    leftPos: [-0.23, -0.21 + breath, -0.45],
     leftRot: [-0.18, 0.08, 0.04],
-    rightPos: [0.23, lerp(-0.22, -0.21, settle) + microBreath, -0.45],
+    rightPos: [0.23, -0.21 + breath, -0.45],
     rightRot: [-0.18, -0.08, -0.04],
   };
 }
@@ -602,14 +1046,86 @@ export function getSimulationSnapshot(time: number): SimulationSnapshot {
   const subtitle = getSubtitleAtTime(t);
   const pose = computePovPose(t);
   const groundElev = groundHeightAt(pose.posX, pose.posZ);
-  const elevationMeters = Math.round(Math.max(1.5, groundElev) * 10) / 10;
+  const elevationMeters =
+    t >= 110 && t < 292
+      ? 18.0
+      : t >= 292
+        ? Math.round(lerp(18.0, 20.5, (t - 292) / 8) * 10) / 10
+        : Math.round(Math.max(2.0, groundElev) * 10) / 10;
+
   const quakeIntensity = computeQuakeIntensity(t);
-  const sirenActive = t >= 15.0 && t <= 47.0;
+  const sparksActive = t >= 2.0 && t <= 12.8;
+  const sirenActive = t >= 15.0 && t <= 108.0;
+  const flashlightOn = t >= 195.0 && t < 245.0;
+  const radioCleared = t >= 256.0;
+  const whistleActive = t >= 261.5 && t <= 269.0;
+  const sarProgress = t >= 275.0 ? clamp((t - 275.0) / 22.0, 0, 1) : 0;
+  const closingFade = t >= 296.0 ? clamp((t - 296.0) / 4.0, 0, 1) : 0;
+
+  const cameraMode: CameraMode =
+    t >= 12.5 && t < 24.5
+      ? 'cutscene_pos_pantau'
+      : t >= 277.0 && t < 284.0
+        ? 'cutscene_sar'
+        : 'pov';
+
+  const slowMotionFactor = t >= 130.0 && t <= 134.0 ? 0.45 : 1.0;
+
+  const lightingMood: LightingMood =
+    t < 35
+      ? 'day'
+      : t < 155
+        ? 'storm'
+        : t < 195
+          ? 'dusk'
+          : t < 245
+            ? 'night'
+            : t < 275
+              ? 'dawn'
+              : 'morning';
+
+  const statusText =
+    radioCleared
+      ? 'STATUS BAHAYA DICABUT'
+      : t >= 110
+        ? 'ZONA EVAKUASI SEMENTARA'
+        : t >= 65
+          ? 'EVAKUASI KE KETINGGIAN'
+          : 'BAHAYA TSUNAMI';
+
+  const statusTone: StatusTone =
+    radioCleared
+      ? 'safe'
+      : t >= 110
+        ? 'warning'
+        : 'critical';
+
+  const phoneSignal: SimulationSnapshot['phoneSignal'] =
+    t < 2.0
+      ? '4G AKTIF'
+      : t < 155
+        ? 'NO SERVICE'
+        : t < 245
+          ? 'KOMUNIKASI LUMPUH'
+          : t < 275
+            ? 'RADIO DARURAT'
+            : 'TIM SAR AKTIF';
+
   const ocean = computeOceanState(t);
   const activeDecision = getActiveDecisionAtTime(t);
-  const runSpeedFactor = t >= 28 && t < 48 ? 1 : 0;
-  const heartbeatBpm = t >= 28 && t < 48 ? 132 : t >= 14 && t < 28 ? 104 : t >= 48 && t < 66 ? 112 : 76;
-  const goBagCollected = t >= 36.2;
+  const runSpeedFactor =
+    (t >= 37 && t < 44) || (t >= 65 && t < 110) ? 1 : 0;
+  const heartbeatBpm =
+    t >= 65 && t < 142
+      ? 134
+      : t >= 35 && t < 65
+        ? 112
+        : t >= 1 && t < 35
+          ? 106
+          : t >= 155 && t < 245
+            ? 84
+            : 74;
+  const goBagCollected = t >= 76.5;
 
   return {
     time: t,
@@ -618,8 +1134,20 @@ export function getSimulationSnapshot(time: number): SimulationSnapshot {
     chapter,
     subtitle,
     elevationMeters,
+    statusText,
+    statusTone,
+    phoneSignal,
+    lightingMood,
+    cameraMode,
+    slowMotionFactor,
     quakeIntensity,
+    sparksActive,
     sirenActive,
+    flashlightOn,
+    radioCleared,
+    whistleActive,
+    sarProgress,
+    closingFade,
     heartbeatBpm,
     runSpeedFactor,
     ocean,
